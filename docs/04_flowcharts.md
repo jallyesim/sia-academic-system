@@ -1,0 +1,101 @@
+# Flowchart — SIA
+
+Diagram dalam format Mermaid (render otomatis di GitHub / VS Code).
+
+## 1. Alur utama aplikasi
+
+```mermaid
+flowchart TD
+    A[Mulai] --> B[Buka sia.db + PRAGMA]
+    B --> C{Parser perintah CLI}
+    C -->|mahasiswa| D[CRUD Mahasiswa]
+    C -->|matakuliah| E[CRUD Mata Kuliah]
+    C -->|nilai| F[CRUD Nilai]
+    C -->|mahasiswa cari| G[Search: linear / binary]
+    C -->|mahasiswa lihat| H[Sort: bubble / selection / merge]
+    C -->|analitik| I[Rata-rata / distribusi / ranking]
+    C -->|backup / restore| J[SQLite Backup API]
+    C -->|keluar| Z[Selesai]
+    D --> K[Validasi input]
+    E --> K
+    F --> K
+    K -->|gagal| L[Tampilkan ValidationError]
+    K -->|valid| M[Prepared statement → SQLite]
+    M -->|error| N[Tampilkan DbError]
+    M -->|sukses| O[Tampilkan hasil]
+    L --> C
+    N --> C
+    O --> C
+    G --> C
+    H --> C
+    I --> C
+    J --> C
+```
+
+## 2. Alur validasi + eksekusi query
+
+```mermaid
+flowchart TD
+    A[Input user] --> B{Validator}
+    B -->|invalid| C[ValidationError → pesan ke user]
+    B -->|valid| D[Bind parameter ke prepared statement]
+    D --> E[sqlite3_step]
+    E --> F{Kode hasil}
+    F -->|ROW / DONE| G[Ambil data / konfirmasi]
+    F -->|CONSTRAINT| H[Error: duplikat / FK / CHECK]
+    F -->|error lain| I[DbError dari sqlite3_errmsg]
+    G --> J[Selesai]
+    C --> J
+    H --> J
+    I --> J
+```
+
+## 3. Alur Binary Search
+
+```mermaid
+flowchart TD
+    A[kiri=0, kanan=n-1] --> B{kiri <= kanan?}
+    B -->|tidak| C[Kembalikan -1]
+    B -->|ya| D[tengah = kiri + (kanan-kiri)/2]
+    D --> E{A[tengah] == target?}
+    E -->|ya| F[Kembalikan tengah]
+    E -->|A[tengah] < target| G[kiri = tengah+1]
+    E -->|A[tengah] > target| H[kanan = tengah-1]
+    G --> B
+    H --> B
+```
+
+## 4. Alur Merge Sort
+
+```mermaid
+flowchart TD
+    A[mergeSort A] --> B{panjang <= 1?}
+    B -->|ya| C[Kembalikan A]
+    B -->|tidak| D[bagi dua: kiri, kanan]
+    D --> E[mergeSort kiri]
+    D --> F[mergeSort kanan]
+    E --> G[merge kiri + kanan]
+    F --> G
+    G --> H[bandingkan kunci, ambil lebih kecil]
+    H --> I[sisa elemen ditambahkan]
+    I --> C
+```
+
+## 5. Alur restore aman
+
+```mermaid
+flowchart TD
+    A[restore file] --> B{file ada?}
+    B -->|tidak| C[Error: file tidak ditemukan]
+    B -->|ya| D[backup source → sia.restore.tmp]
+    D --> E{integrity_check == ok?}
+    E -->|tidak| F[hapus tmp, DB aktif utuh]
+    E -->|ya| G{tabel wajib ada?}
+    G -->|tidak| F
+    G -->|ya| H[tutup koneksi aktif]
+    H --> I[ganti sia.db dengan tmp]
+    I --> J[buka ulang DB]
+    C --> K[Selesai]
+    F --> K
+    J --> K
+```

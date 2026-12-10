@@ -1,0 +1,42 @@
+# Build artifacts
+build/
+
+# Portable toolchain dan tool hasil download
+tools/
+
+# Database runtime
+*.db
+*.db-wal
+*.db-shm
+*.db-journal
+
+# Backup lokal
+*.backup
+*.bak
+
+# Environment dan secrets
+.env
+.env.*
+!.env.example
+
+# Database lokal
+*.sqlite
+*.sqlite3
+*.db-wal
+*.db-shm
+*.db-journal
+
+# Binary dan hasil kompilasi
+*.exe
+*.dll
+*.o
+*.obj
+*.d
+
+# Arsip dan backup
+*.zip
+*.backup
+*.bak
+
+# Konfigurasi editor lokal
+.vscode/
