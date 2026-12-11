@@ -1,32 +1,95 @@
-﻿# SIA — Smart Integrated Academic System
+# SIA — Smart Integrated Academic System
 
-Aplikasi manajemen akademik berbasis **C++14** (`-std=c++1y`, kompatibel C++17) dengan **SQLite** (`sia.db`) sebagai satu-satunya penyimpanan utama. Tidak ada CSV sebagai database.
+A modular command-line academic management system built with **C++14** and **SQLite**. SIA manages student records, courses, grades, searching, sorting, and academic analytics through a relational database.
 
-## Fitur
+The project emphasizes modular architecture, manual algorithm implementation, prepared SQL statements, database integrity, and transparent testing documentation.
 
-- Arsitektur modular: `db`, `models`, `repository`, `algorithms`, `analytics`, `service`, `util`.
-- Database relasional dengan primary key, foreign key (`ON DELETE CASCADE`), `CHECK`, `UNIQUE`, dan UNIQUE komposit.
-- CRUD mahasiswa, mata kuliah, dan nilai memakai **prepared statements**.
-- Searching manual: **Linear Search** dan **Binary Search**.
-- Sorting manual: **Bubble Sort**, **Selection Sort**, **Merge Sort**.
-- Analytics: rata-rata, distribusi nilai (A–E), ranking dengan tie, rata-rata per mata kuliah.
-- Validasi input + penanganan error database (`DbError`, `ValidationError`, transaksi RAII).
-- Backup/pulihkan memakai **SQLite Online Backup API**.
-- Dokumentasi: `docs/`, pseudocode, flowchart Mermaid, test suite.
+## Features
+
+- **Student Management** — Create, read, update, and delete student records.
+- **Course Management** — Manage academic course records.
+- **Grade Management** — Store and manage student grades.
+- **Relational Database** — SQLite with primary keys, foreign keys, cascading deletes, `CHECK`, and `UNIQUE` constraints.
+- **Prepared Statements** — Parameterized SQL queries for repository operations.
+- **Searching Algorithms** — Manual Linear Search and Binary Search.
+- **Sorting Algorithms** — Manual Bubble Sort, Selection Sort, and Merge Sort.
+- **Academic Analytics** — Average grades, grade distribution (A–E), rankings with ties, and averages per course.
+- **Input Validation** — Input validation and database error handling.
+- **Database Backup & Restore** — Uses the SQLite Online Backup API.
+- **Documentation** — Architecture, database design, pseudocode, flowcharts, and testing documentation.
+
+## Technology Stack
+
+| Component | Technology |
+|---|---|
+| Programming Language | C++14 |
+| Database | SQLite 3.55.0 |
+| Compiler | GCC / TDM-GCC 4.9.2 |
+| Build System | GNU Make / PowerShell |
+| Database Access | SQLite C API |
+| Testing | C++ test binaries and Python SQLite verification |
+
+## Architecture
+
+SIA is organized into modular components that separate application coordination, database access, data models, and academic operations.
+
+Main modules:
+
+- `db` — Database connection, statements, errors, transactions, and backup.
+- `models` — Student, course, and grade data structures.
+- `repository` — Database CRUD operations.
+- `algorithms` — Manual searching and sorting implementations.
+- `analytics` — Academic calculations and rankings.
+- `service` — Application-level coordination and validation.
+- `util` — Input validation utilities.
+- `main` — Command-line interface and application entry point.
+
+The application uses SQLite as its primary data store.
+
+See [Architecture Documentation](docs/01_architecture.md) for the detailed design.
+
+## Project Structure
+
+```text
+SIA/
+├── include/          # Public headers organized by module
+├── src/              # C++ source implementations
+├── sql/              # Database schema and seed data
+├── tests/            # Unit and integration test sources
+├── third_party/      # Vendored SQLite amalgamation
+├── docs/             # Technical documentation and audits
+├── Makefile
+├── build.ps1
+└── README.md
+```
+
+Build artifacts and local development tools are excluded from version control.
+
+## Requirements
+
+- GCC-compatible C++ compiler.
+- GNU Make (for Makefile commands).
+- PowerShell (for the alternative build script).
+- Windows environment for the documented `.exe` workflow.
+
+The default language standard is **C++14** (`-std=c++1y`) to support the project's TDM-GCC 4.9.2 toolchain. Modern compilers can use C++17.
 
 ## Build
 
-Default proyek adalah **C++14** (`-std=c++1y`) agar kompatibel dengan TDM-GCC 4.9.2.
-Pada compiler modern, minta C++17 secara eksplisit.
+### Using GNU Make
 
 ```powershell
-make                    # default C++14 (-std=c++1y) -> build/sia.exe
-make CXXSTD=c++17       # compiler modern yang mendukung C++17
-make tests              # menghasilkan build/test_*.exe
-make run-tests          # build + jalankan tes
+make
+make CXXSTD=c++17
+make tests
+make run-tests
 ```
 
-Tanpa `make` di PATH, jalankan:
+The default build uses C++14. The C++17 override requires a compiler that supports it.
+
+### Using PowerShell
+
+If GNU Make is unavailable in `PATH`, use:
 
 ```powershell
 .\build.ps1 -Target all
@@ -34,22 +97,19 @@ Tanpa `make` di PATH, jalankan:
 .\build.ps1 -Target tests
 ```
 
-Source tidak memakai fitur eksklusif C++17, sehingga tetap dapat dikompilasi dengan
-`-std=c++17` pada compiler modern. `build.ps1` otomatis fallback ke `-std=c++1y`
-bila `-Standard c++17` diminta pada GCC 4.x.
+The build script falls back to C++14 when C++17 is requested on GCC 4.x.
 
-## Menjalankan
+## Running
 
-Jalankan dari root project agar path `sql/schema.sql` dan `sql/seed.sql` ditemukan:
+Run the application from the project root so the SQL file paths resolve correctly.
 
 ```powershell
-cd <path-ke-folder-SIA>
 .\build\sia.exe sia.db
 ```
 
-Contoh sesi:
+Example CLI session:
 
-```
+```text
 sia> schema
 sia> seed
 sia> mahasiswa lihat nim merge
@@ -61,26 +121,55 @@ sia> restore build/cadangan.db
 sia> keluar
 ```
 
-Ketik `help` untuk daftar lengkap perintah.
+Use `help` inside the application to see the available commands.
 
-## Verifikasi (penting)
+## Testing & Verification
 
-Lihat `docs/09_status.md`. Ringkasnya:
+The project includes four C++ test binaries:
 
-- ✅ Schema SQL diuji dengan Python SQLite 3.49.1: constraint `UNIQUE`, `CHECK`, `FOREIGN KEY`, cascade, dan `integrity_check` lolos.
-- ✅ Seluruh source, aplikasi, dan 3 test binary **berhasil di-compile dan di-link** tanpa error.
-- ❌ **Tes runtime tidak dijalankan** di mesin ini. Kebijakan WDAC/Device Guard memblokir eksekusi semua `.exe`/`.DLL` baru (detail: `docs/00_environment_audit.md`). Jalankan `make run-tests` di mesin yang diizinkan untuk membuktikan perilaku runtime.
+| Test | Coverage |
+|---|---|
+| `test_algorithms` | Searching and sorting algorithms |
+| `test_analytics` | Academic analytics and ranking |
+| `test_db` | Database operations and constraints |
+| `test_cli_args` | Positional CLI argument parsing |
 
-## Struktur
+Additional verification includes:
 
-```
-include/       header publik per lapisan
-src/           implementasi (.cpp)
-third_party/   SQLite amalgamation 3.55.0 (vendored)
-sql/           schema.sql + seed.sql
-tests/         test_algorithms, test_analytics, test_db
-docs/          audit, arsitektur, database, pseudocode, flowchart, testing, status
-build/         artifact (gitignored)
-tools/         toolchain portabel (gitignored, tidak bisa dipakai di mesin ini)
-```
+- SQLite schema and constraints checked using Python SQLite 3.49.1.
+- Full application compilation and linking.
+- Compilation and linking of all four test binaries.
+- Header dependency rebuild verification using `-MMD -MP`.
 
+### Current Verification Status
+
+**Compilation and linking succeeded. Runtime testing remains incomplete.**
+
+Execution of newly built `.exe` files is blocked by the WDAC / Device Guard policy on the development machine. Therefore, the four test binaries and end-to-end CLI workflow have not yet been executed.
+
+This distinction is intentional: successful compilation does not prove runtime correctness.
+
+For detailed results and outstanding tests, see:
+
+- [Testing Documentation](docs/05_testing.md)
+- [Implementation & Verification Status](docs/09_status.md)
+- [Environment Audit](docs/00_environment_audit.md)
+
+## Documentation
+
+| Document | Description |
+|---|---|
+| [Environment Audit](docs/00_environment_audit.md) | Development environment and toolchain audit |
+| [Architecture](docs/01_architecture.md) | Modular architecture and component design |
+| [Database Design](docs/02_database_design.md) | Relational database design |
+| [Pseudocode](docs/03_pseudocode.md) | Algorithm and application pseudocode |
+| [Flowcharts](docs/04_flowcharts.md) | Application flowcharts |
+| [Testing](docs/05_testing.md) | Test cases and execution status |
+| [Implementation Status](docs/09_status.md) | Feature implementation and verification status |
+| [Final Audit](docs/10_final_audit.md) | Final technical audit |
+
+## Project Status
+
+SIA has completed its documented implementation and compilation phase. Runtime verification remains an outstanding task on a machine where execution of the compiled binaries is permitted.
+
+The project is maintained with an emphasis on preserving its existing architecture, documenting technical decisions, and verifying behavior before claiming completion.
