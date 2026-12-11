@@ -2,100 +2,134 @@
 
 ## 1. Prinsip
 
-- **Modular**: setiap lapisan punya header + source terpisah. Dependency mengalir satu arah ke bawah.
-- **SQLite sebagai satu-satunya storage**: tidak ada CSV sebagai penyimpanan utama. File database: `sia.db` di root project (atau path yang diberikan via argumen CLI).
-- **Prepared statements untuk semua query** yang memakai input: tidak ada concat SQL untuk nilai user.
-- **Algoritma manual**: searching dan sorting ditulis sendiri dengan loop/indeks, bukan `std::find`, `std::lower_bound`, atau `std::sort`.
-- **RAII**: koneksi dan statement dilepas otomatis lewat destruktor.
+- **Modular**: setiap lapisan memiliki header dan source yang terpisah. Dependency mengalir sesuai tanggung jawab masing-masing lapisan.
+- **SQLite sebagai satu-satunya storage**: tidak menggunakan CSV sebagai penyimpanan utama. Database default adalah `sia.db` di root project atau path yang diberikan melalui argumen CLI.
+- **Prepared statements**: query yang menggunakan input pengguna memakai parameter binding, bukan menggabungkan nilai pengguna langsung ke SQL.
+- **Algoritma manual**: searching dan sorting diimplementasikan sendiri menggunakan loop dan indeks, bukan `std::find`, `std::lower_bound`, atau `std::sort`.
+- **RAII**: pengelolaan resource database, statement, dan transaksi menggunakan siklus hidup objek C++.
 
 ## 2. Lapisan
 
-```
-┌──────────────────────────────────────────────────────────┐
-│ main.cpp                    CLI / orchestrasi perintah   │
-├──────────────────────────────────────────────────────────┤
-│ service/AcademicService     validasi + koordinasi       │
-│ util/InputValidator         validasi input terminal     │
-├──────────────────────────────────────────────────────────┤
-│ repository/*Repository      CRUD SQL (prepared stmt)    │
-│ analytics/Analytics         rata-rata, distribusi, rank │
-│ algorithms/Search, Sort     linear/binary; bubble/      │
-│                             selection/merge             │
-├──────────────────────────────────────────────────────────┤
-│ models/*                    struct data (tanpa logika)  │
-├──────────────────────────────────────────────────────────┤
-│ db/Database, Statement, DbError, Backup                 │
-│ sqlite3.c (amalgamation, dikompilasi bersama)           │
-└──────────────────────────────────────────────────────────┘
+```text
+┌──────────────────────────────────────────────────────────────┐
+│ main.cpp                    CLI / composition root           │
+│                             input, output, command flow      │
+├──────────────────────────────────────────────────────────────┤
+│ service/AcademicService     koordinasi operasi akademik      │
+│ util/InputValidator         validasi input                   │
+├──────────────────────────────────────────────────────────────┤
+│ repository/*Repository      akses data dan CRUD SQL          │
+│ analytics/Analytics         rata-rata, distribusi, ranking   │
+│ algorithms/Search, Sort     algoritma pencarian dan sorting  │
+├──────────────────────────────────────────────────────────────┤
+│ models/*                    struktur data akademik           │
+├──────────────────────────────────────────────────────────────┤
+│ db/Database + DbError       koneksi dan penanganan error     │
+│ db/Statement                prepared statement               │
+│ db/Transaction              pengelolaan transaksi            │
+│ SQLite amalgamation         implementasi SQLite              │
+└──────────────────────────────────────────────────────────────┘
 ```
 
 Aturan dependency:
-- `models` tidak boleh `#include` lapisan lain.
-- `db` tidak boleh tahu tentang `models` (generic SQL wrapper).
-- `repository` boleh pakai `db` + `models`.
-- `service` boleh pakai semua lapisan di bawahnya.
-- `main` hanya pakai `service` + `util`.
+
+- `models` tidak bergantung pada lapisan lain.
+- `db` tidak bergantung pada `models` karena berfungsi sebagai wrapper database generik.
+- `repository` menggunakan `db` dan `models`.
+- `service` mengoordinasikan repository, analytics, algorithms, models, database, dan utilitas.
+- `main` secara langsung menggunakan `db`, `models`, `service`, dan `util` untuk merangkai aplikasi serta menangani CLI.
+- Tipe analytics yang digunakan CLI diperoleh melalui API `AcademicService`, bukan melalui include langsung `Analytics.hpp`.
+- `Statement` dan `Transaction` menggunakan `Database` sebagai pengelola koneksi.
 
 ## 3. Struktur file
 
-```
+```text
 SIA/
 ├─ include/
-│  ├─ db/Database.hpp          wrapper koneksi, error, transaksi, backup
-│  ├─ models/Student.hpp       struct Mahasiswa
-│  ├─ models/Course.hpp        struct MataKuliah
-│  ├─ models/Grade.hpp         struct Nilai + helper predikat
-│  ├─ repository/StudentRepository.hpp
-│  ├─ repository/CourseRepository.hpp
-│  ├─ repository/GradeRepository.hpp
-│  ├─ algorithms/Search.hpp    LinearSearch, BinarySearch (manual)
-│  ├─ algorithms/Sort.hpp      bubbleSort, selectionSort, mergeSort
-│  ├─ analytics/Analytics.hpp  rata-rata, distribusi, ranking
+│  ├─ db/
+│  │  ├─ Database.hpp
+│  │  ├─ Statement.hpp
+│  │  └─ Transaction.hpp
+│  ├─ models/
+│  │  ├─ Student.hpp
+│  │  ├─ Course.hpp
+│  │  └─ Grade.hpp
+│  ├─ repository/
+│  │  ├─ StudentRepository.hpp
+│  │  ├─ CourseRepository.hpp
+│  │  └─ GradeRepository.hpp
+│  ├─ algorithms/
+│  │  ├─ Search.hpp
+│  │  └─ Sort.hpp
+│  ├─ analytics/Analytics.hpp
 │  ├─ service/AcademicService.hpp
 │  └─ util/InputValidator.hpp
-├─ src/...                     implementasi .cpp yang bersesuaian
-├─ third_party/sqlite/         sqlite3.c/.h (vendored, 3.55.0)
-├─ sql/schema.sql              DDL idempoten
-├─ sql/seed.sql                data contoh
-├─ tests/                      unit + integrasi + runner
-├─ docs/                       dokumen ini + pseudocode + flowchart + status
-├─ tools/                      toolchain portabel (gitignored)
-├─ build/                      artifact build (gitignored)
+├─ src/
+│  ├─ main.cpp
+│  ├─ db/
+│  │  ├─ Database.cpp
+│  │  ├─ Statement.cpp
+│  │  └─ Transaction.cpp
+│  ├─ models/Grade.cpp
+│  ├─ repository/
+│  │  ├─ StudentRepository.cpp
+│  │  ├─ CourseRepository.cpp
+│  │  └─ GradeRepository.cpp
+│  ├─ analytics/Analytics.cpp
+│  ├─ service/AcademicService.cpp
+│  └─ util/InputValidator.cpp
+├─ third_party/sqlite/         SQLite amalgamation 3.55.0
+├─ sql/
+│  ├─ schema.sql
+│  └─ seed.sql
+├─ tests/
+│  ├─ test_algorithms.cpp
+│  ├─ test_analytics.cpp
+│  ├─ test_cli_args.cpp
+│  ├─ test_db.cpp
+│  ├─ test_common.hpp
+│  └─ test_build_deps.ps1
+├─ docs/                       dokumentasi proyek
+├─ tools/                      SQLite tools dan compiler probe (gitignored)
+├─ build/                      hasil kompilasi (gitignored)
 ├─ Makefile
-└─ sia.db                      database utama (dibuat saat runtime)
+├─ build.ps1
+└─ sia.db                      database runtime (tidak disimpan di Git)
 ```
 
 ## 4. Alur data (contoh: tambah nilai)
 
-```
+```text
 CLI → AcademicService.addGrade()
-        → InputValidator: nim, kode MK, angka 0..100
-        → StudentRepository.findByNim(nim)     [prepared stmt]
-        → CourseRepository.findByKode(kode)    [prepared stmt]
-        → GradeRepository.insert(...)          [prepared stmt + FK]
-        → Database menangkap error → DbError → CLI tampilkan pesan
+        → InputValidator: NIM, kode MK, angka 0..100
+        → StudentRepository.findByNim(nim)     [prepared statement]
+        → CourseRepository.findByKode(kode)    [prepared statement]
+        → GradeRepository.insert(...)          [prepared statement + FK]
+        → Database menangkap error → DbError → CLI menampilkan pesan
 ```
 
 ## 5. Penanganan error
 
 - `DbError` (exception) menyimpan pesan dari `sqlite3_errmsg()` dan kode `sqlite3_extended_errcode()`.
-- `Statement::step()` melempar `DbError` untuk `SQLITE_ERROR`, `SQLITE_CONSTRAINT`, dll.; `SQLITE_DONE` dan `SQLITE_ROW` bukan error.
-- `PRAGMA foreign_keys = ON` **harus** dipanggil setiap koneksi dibuka (default SQLite OFF).
-- Transaksi memakai RAII `Transaction`: commit saat destruktor normal, rollback saat exception.
-- CLI menangkap `DbError` dan `ValidationError` di `main`, mencetak pesan yang bisa ditindaklanjuti pengguna.
+- `Statement::step()` melempar `DbError` untuk `SQLITE_ERROR`, `SQLITE_CONSTRAINT`, dan kode error SQLite lainnya; `SQLITE_DONE` dan `SQLITE_ROW` bukan error.
+- `PRAGMA foreign_keys = ON` harus diterapkan pada setiap koneksi database (default SQLite OFF).
+- Transaksi memakai RAII `Transaction`: `commit()` menyimpan perubahan, `rollback()` membatalkannya, dan destruktor otomatis melakukan rollback jika transaksi masih aktif.
+- CLI menangkap `DbError` dan `ValidationError` di `main`, lalu mencetak pesan yang bisa ditindaklanjuti pengguna.
 
 ## 6. Backup / pemulihan
 
-- Pakai **SQLite Online Backup API** (`sqlite3_backup_init/step/finish`), bukan `Copy-Item`, agar konsisten saat ada koneksi aktif.
-- `backup <file>`: DB aktif → file tujuan.
-- `restore <file>`: file sumber → **file temporary**, jalankan `PRAGMA integrity_check`, cek tabel wajib ada; hanya jika lolos, tutup koneksi aktif dan ganti `sia.db`.
-- File temporary dibuat di direktori yang sama agar `replace` bersifat atomik di satu volume.
+- Menggunakan **SQLite Online Backup API** (`sqlite3_backup_init/step/finish`) untuk menyalin database.
+- `backup <file>`: database aktif → file tujuan.
+- `restore <file>`: memvalidasi file sumber sebelum pemulihan.
+- Validasi restore mencakup `PRAGMA integrity_check` dan pemeriksaan tiga tabel wajib: `mahasiswa`, `mata_kuliah`, dan `nilai`.
+- Jika validasi lolos, SQLite Online Backup API menyalin database sumber langsung ke koneksi database aktif.
+- Implementasi saat ini tidak menggunakan file temporary atau atomic replace.
 
 ## 7. Rencana implementasi bertahap
 
 | Fase | Isi | Implementasi | Runtime |
 |---|---|---|---|
-| 0 | Audit environment | ✅ selesai (dokumen ini + `00_environment_audit.md`) | — |
+| 0 | Audit environment | ✅ selesai (`docs/00_environment_audit.md`) | — |
 | 1 | Desain DB, arsitektur, schema, pseudocode, flowchart | ✅ selesai | — |
 | 2 | `db/` + kompilasi amalgamation + smoke test SQLite | ✅ ada (amalgamation 3.55.0 ter-vendor) | ⚠️ belum diuji |
 | 3 | Models + repository CRUD + test integrasi | ✅ ada + test ter-compile | ⚠️ test belum dijalankan |
@@ -104,4 +138,4 @@ CLI → AcademicService.addGrade()
 | 6 | Backup/restore + test | ✅ ada + test ter-compile | ⚠️ test belum dijalankan |
 | 7 | CLI + testing end-to-end + dokumentasi final | ✅ ada | ⚠️ CLI/end-to-end belum dijalankan |
 
-> Kolom Implementasi dan Runtime dipisahkan: ✅ pada kolom Implementasi hanya berarti kode/schema/test tersedia dan lolos compile-check per unit (`-fsyntax-only`), **bukan** bukti eksekusi. Link/rebuild penuh terakhir tercatat di `docs/09_status.md`; pengujian runtime belum dilakukan karena WDAC.
+> Kolom Implementasi dan Runtime dipisahkan: status Implementasi menunjukkan bahwa kode, schema, atau test pada fase terkait tersedia. Hasil kompilasi dan linking test yang berhasil tercatat di `docs/09_status.md`. Hal ini bukan bukti bahwa test berhasil dijalankan. Pengujian runtime dan CLI end-to-end belum dilakukan karena eksekusi binary dibatasi kebijakan WDAC.
