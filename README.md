@@ -1,5 +1,7 @@
 # SIA — Smart Integrated Academic System
 
+> Developed by **jall dev** · [GitHub](https://github.com/jallyesim)
+
 A modular command-line academic management system built with **C++14** and **SQLite**. SIA manages student records, courses, grades, searching, sorting, and academic analytics through a relational database.
 
 The project emphasizes modular architecture, manual algorithm implementation, prepared SQL statements, database integrity, and transparent testing documentation.
