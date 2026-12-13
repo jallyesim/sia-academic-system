@@ -1,5 +1,4 @@
 -- SIA schema version 1 — SQLite 3.55.0+
--- Idempoten: aman dijalankan berulang kali.
 
 PRAGMA foreign_keys = ON;
 PRAGMA journal_mode = WAL;

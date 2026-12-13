@@ -5,9 +5,9 @@
 | Level | File | Cara |
 |---|---|---|
 | Unit algoritma | `tests/test_algorithms.cpp` | Assert hasil linear/binary search dan ketiga sorting |
-| Unit analytics | `tests/test_analytics.cpp` | Assert rata-rata, distribusi, ranking tie, predikat |
-| Integrasi DB | `tests/test_db.cpp` | CRUD, prepared statement, constraint, FK, backup/restore |
-| Unit parsing argumen CLI | `tests/test_cli_args.cpp` | ID posisional dan mode pencarian: valid diterima, salah format ditolak |
+| Unit analytics | `tests/test_analytics.cpp` | Assert rata-rata, distribusi, ranking tie + toleransi `1e-9`, anti-chaining, urutan NIM, boundary predikat dan bobot |
+| Integrasi DB | `tests/test_db.cpp` | CRUD, prepared statement, constraint, FK, backup/restore + guard file-aktif, transaksi, validasi nilai dan trim, rollback script SQL (F10) |
+| Unit parsing argumen CLI | `tests/test_cli_args.cpp` | ID posisional, mode pencarian (termasuk `BINARY`/`binaryx` ditolak), validasi tanggal: valid diterima, salah format ditolak |
 | Dependency header build | `tests/test_build_deps.ps1` | Ubah header → objek harus rebuild dan file `.d` terbentuk |
 | Verifikasi schema | Python SQLite (audit) | DDL + constraint dijalankan langsung via `python` |
 | End-to-end CLI | manual | `build/sia.exe sia.db` + perintah di README |
@@ -25,7 +25,8 @@
 - Distribusi 6 nilai → A:2, B:1, C:1, D:1, E:1.
 - Ranking tie: dua mahasiswa rata-rata 85 berperingkat 1, mahasiswa 60 berperingkat 3.
 - Rata-rata per MK: IF101 = 75, IF102 = 87.5.
-- Mapping predikat: 85→A, 84.9→B, 39.9→E.
+- Mapping predikat: 85→A, 84.9→B, 39.9→E; boundary 70→B, 69.9999→C, 55→C, 54.9999→D, 40→D; bobot A–E = 4/3/2/1/0, predikat tidak dikenal = 0.
+- Ranking tie pecahan: `[0.1,0.2]` vs `[0.15]` berperingkat sama; selisih `2e-9` bukan tie; toleransi tidak berantai pada tiga nilai.
 
 ## 4. Kasus uji database
 
@@ -35,6 +36,12 @@
 - Insert nilai dengan FK tidak ada ditolak (`FOREIGN KEY`).
 - Update nilai tersimpan; `findById` mengembalikan nilai baru.
 - Backup → hapus mahasiswa (cascade menghapus nilai) → restore → data kembali.
+- `backupTo(db.path())` dan `restoreFrom(db.path())` ditolak dengan kode `SQLITE_MISUSE` (F3); `integrity_check` tetap `ok`; restore file tidak ada ditolak tanpa merusak DB. Verifikasi identitas yang gagal bersifat fail-closed; TOCTOU masih menjadi keterbatasan yang belum teruji runtime.
+- Transaksi `commit()` menyimpan data, `rollback()` membatalkan (W7).
+- `update()`/`remove()` pada ID tidak ada mengembalikan `false` (W7).
+- Field mahasiswa dengan spasi disimpan trim dan dapat dicari; nilai dengan NIM/kode ber-spasi tetap ditemukan (F6).
+- Validasi nilai service: `0.0`/`100.0`/`87.5` diterima; `100.0000001`, negatif kecil, `±1`, NaN, `±infinity` ditolak sebagai `ValidationError` (W5).
+- `executeScriptFile()` melakukan rollback seluruh script saat statement di tengah `BEGIN…COMMIT` gagal: baris mahasiswa yang sudah disisipkan tidak boleh tersisa dan `integrity_check` tetap `ok` (F10).
 - Hapus data uji di akhir.
 
 ## 5. Status eksekusi

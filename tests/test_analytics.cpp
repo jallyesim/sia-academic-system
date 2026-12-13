@@ -55,13 +55,19 @@ int main() {
     details.push_back(makeRow("20230003", "Citra", 60.0, "IF101"));
 
     const std::vector<RankEntry> ranks = Analytics::ranking(details);
-    SIA_CHECK(results, ranks.size() == 3);
+    if (ranks.size() != 3) {
+        std::cerr << "FAIL ranking: expected 3 entries, got " << ranks.size() << "\n";
+        return results.summary("test_analytics");
+    }
     SIA_CHECK(results, near(ranks[0].average, 85.0));
     SIA_CHECK(results, near(ranks[1].average, 85.0));
     SIA_CHECK(results, near(ranks[2].average, 60.0));
     SIA_CHECK(results, ranks[0].peringkat == 1);
     SIA_CHECK(results, ranks[1].peringkat == 1);
     SIA_CHECK(results, ranks[2].peringkat == 3);
+    // W7: tie harus deterministik menurut NIM (20230001 < 20230002).
+    SIA_CHECK(results, ranks[0].nim == "20230001");
+    SIA_CHECK(results, ranks[1].nim == "20230002");
 
     // W6: rata-rata yang secara matematis sama harus seri meskipun representasi
     // floating-point-nya berbeda.
@@ -121,6 +127,19 @@ int main() {
     SIA_CHECK(results, sia::models::predikatFromNilai(85.0) == "A");
     SIA_CHECK(results, sia::models::predikatFromNilai(84.9) == "B");
     SIA_CHECK(results, sia::models::predikatFromNilai(39.9) == "E");
+
+    // W7: batas tepat tiap predikat dan bobotnya.
+    SIA_CHECK(results, sia::models::predikatFromNilai(70.0) == "B");
+    SIA_CHECK(results, sia::models::predikatFromNilai(69.9999) == "C");
+    SIA_CHECK(results, sia::models::predikatFromNilai(55.0) == "C");
+    SIA_CHECK(results, sia::models::predikatFromNilai(54.9999) == "D");
+    SIA_CHECK(results, sia::models::predikatFromNilai(40.0) == "D");
+    SIA_CHECK(results, sia::models::bobotFromPredikat("A") == 4.0);
+    SIA_CHECK(results, sia::models::bobotFromPredikat("B") == 3.0);
+    SIA_CHECK(results, sia::models::bobotFromPredikat("C") == 2.0);
+    SIA_CHECK(results, sia::models::bobotFromPredikat("D") == 1.0);
+    SIA_CHECK(results, sia::models::bobotFromPredikat("E") == 0.0);
+    SIA_CHECK(results, sia::models::bobotFromPredikat("?") == 0.0);
 
     return results.summary("test_analytics");
 }

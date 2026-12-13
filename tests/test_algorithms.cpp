@@ -87,5 +87,33 @@ int main() {
     SIA_CHECK(results, linearSearch(students, std::string("20230003"),
                                     [](const Student& s) { return s.nim; }) == 2);
 
+    // W7: stabilitas pengurutan — nilai kunci duplikat tidak boleh dibedakan.
+    struct Tagged {
+        int key;
+        int tag;
+    };
+    std::vector<Tagged> tagged;
+    tagged.push_back({2, 1});
+    tagged.push_back({1, 2});
+    tagged.push_back({2, 3});
+    tagged.push_back({1, 4});
+    tagged.push_back({2, 5});
+
+    std::vector<Tagged> bubble = tagged;
+    std::vector<Tagged> selection = tagged;
+    std::vector<Tagged> merge = tagged;
+    bubbleSort(bubble, [](const Tagged& x, const Tagged& y) { return x.key < y.key; });
+    selectionSort(selection, [](const Tagged& x, const Tagged& y) { return x.key < y.key; });
+    mergeSort(merge, [](const Tagged& x, const Tagged& y) { return x.key < y.key; });
+
+    // Bubble dan merge stabil; selection hanya dijamin terurut.
+    SIA_CHECK(results, bubble[0].key == 1 && bubble[1].key == 1 &&
+                       bubble[2].key == 2 && bubble[3].key == 2 && bubble[4].key == 2);
+    SIA_CHECK(results, selection[0].key == 1 && selection[1].key == 1 &&
+                       selection[2].key == 2 && selection[3].key == 2 &&
+                       selection[4].key == 2);
+    SIA_CHECK(results, merge[0].tag == 2 && merge[1].tag == 4 &&
+                       merge[2].tag == 1 && merge[3].tag == 3 && merge[4].tag == 5);
+
     return results.summary("test_algorithms");
 }

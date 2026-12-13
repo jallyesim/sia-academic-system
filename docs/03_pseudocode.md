@@ -169,10 +169,19 @@ FUNGSI backup(destination):
     sqlite3_backup_finish(bak); tutup dst
 
 FUNGSI restore(source):
+    JIKA identitas source sama dengan DB aktif ATAU tidak dapat diverifikasi: LEMPAR error
     JIKA file source tidak ada: LEMPAR error
-    src ← buka source (readonly); tmp ← buka "sia.restore.tmp"
-    salin via backup API (source → tmp)
-    JIKA integrity_check(tmp) != "ok" ATAU tabel wajib hilang:
-        hapus tmp; LEMPAR error; DB aktif tidak berubah
-    tutup semua koneksi; ganti sia.db dengan tmp; buka ulang
+    // Validasi sumber dalam scope tertutup sebelum menyentuh DB aktif.
+    check ← buka source (readonly)
+    JIKA integrity_check(check) != "ok": tutup check; LEMPAR error; DB aktif tidak berubah
+    JIKA tabel mahasiswa/mata_kuliah/nilai hilang:
+        tutup check; LEMPAR error; DB aktif tidak berubah
+    tutup check
+    // Salin langsung ke koneksi DB aktif; tanpa file temporary, swap, atau reopen.
+    src ← buka source (readonly)
+    bak ← sqlite3_backup_init(db_aktif, "main", src, "main")
+    sqlite3_backup_step(bak, -1)   // salin semua halaman sekaligus
+    sqlite3_backup_finish(bak); tutup src
 ```
+
+Catatan: `restore` tidak memakai file `sia.restore.tmp`, tidak mengganti file database, dan tidak membuka ulang koneksi. Validasi dilakukan lebih dulu pada koneksi readonly terpisah yang ditutup sebelum koneksi `src` dibuka; setelah itu backup API menimpa database aktif secara langsung. Rincian dan batasan (termasuk fail-closed pada identitas file) ada di `docs/01_architecture.md` §6.

@@ -1,6 +1,6 @@
 # Status Implementasi & Verifikasi — SIA
 
-Update: 2026-12-08
+Update: 2026-12-13
 
 Legenda: ✅ terverifikasi · ⚠️ terbatas · ❌ belum terverifikasi
 
@@ -25,14 +25,14 @@ Legenda: ✅ terverifikasi · ⚠️ terbatas · ❌ belum terverifikasi
 | Analytics rata-rata | ✅ | ⚠️ | Kode + test ter-compile; test belum dijalankan |
 | Analytics distribusi | ✅ | ⚠️ | Kode + test ter-compile; test belum dijalankan |
 | Analytics ranking + tie | ✅ | ⚠️ | Kode + test ter-compile; test belum dijalankan |
-| Validasi input | ✅ | ⚠️ | `InputValidator`; runtime belum diuji |
-| Penanganan error DB | ✅ | ⚠️ | `DbError` + kode extended; runtime belum diuji |
-| Transaksi RAII | ✅ | ⚠️ | `Transaction`; belum dipakai CLI (siap dipakai) |
-| Backup / restore | ✅ | ⚠️ | SQLite Backup API; test ter-compile, runtime belum diuji |
+| Validasi input | ✅ | ⚠️ | `InputValidator`; trim field/nilai (F6, W5) dan validasi tanggal; runtime belum diuji |
+| Penanganan error DB | ✅ | ⚠️ | `DbError` + kode extended; cleanup RAII backup/restore, rollback script SQL gagal (F10), runtime belum diuji |
+| Transaksi RAII | ✅ | ⚠️ | `Transaction`; test commit/rollback ditambahkan di `test_db.cpp`, runtime belum diuji |
+| Backup / restore | ✅ | ⚠️ | SQLite Backup API; guard file-aktif + RAII koneksi/backup (F3), runtime belum diuji; TOCTOU masih ada |
 | Dokumentasi + pseudocode + flowchart | ✅ | ✅ | 8 file: `00`–`05`, `09_status.md`, `10_final_audit.md` |
 | Test suite | ✅ | ⚠️ | 4 binary ter-compile; **eksekusi diblokir WDAC** |
 | Dependency header build | ✅ `-MMD -MP` | ✅ | `tests/test_build_deps.ps1` lolos: ubah header → objek rebuild, `.d` terbentuk |
-| Argumen posisional CLI | ✅ | ⚠️ | `test_cli_args.cpp` ter-compile; prilaku runtime belum diuji |
+| Argumen posisional CLI | ✅ | ⚠️ | `test_cli_args.cpp` ter-compile (termasuk mode `BINARY`/`binaryx` ditolak, F7); prilaku runtime belum diuji |
 
 ## Bukti kompilasi (terakhir)
 

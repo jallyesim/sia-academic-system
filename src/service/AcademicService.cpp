@@ -47,17 +47,20 @@ models::Student AcademicService::validateStudentFields(const std::string& nim,
 void AcademicService::validateGrade(const std::string& nim, const std::string& kode,
                                     double nilaiAngka, const std::string& tahunAkademik,
                                     models::Student& student, models::Course& course) const {
-    util::InputValidator::text(nim, "NIM", 3, 30);
-    util::InputValidator::text(kode, "Kode mata kuliah", 3, 20);
+    // F6: pakai hasil trim untuk pencarian, bukan string asli. Data mahasiswa
+    // dan mata kuliah disimpan dalam bentuk trim oleh validateStudentFields.
+    const std::string trimmedNim = util::InputValidator::text(nim, "NIM", 3, 30);
+    const std::string trimmedKode =
+        util::InputValidator::text(kode, "Kode mata kuliah", 3, 20);
     if (!std::isfinite(nilaiAngka) || nilaiAngka < 0.0 || nilaiAngka > 100.0) {
         throw util::ValidationError("Nilai harus antara 0 dan 100");
     }
     util::InputValidator::tahunAkademik(tahunAkademik, "Tahun akademik");
-    if (!students_.findByNim(nim, student)) {
-        throw util::ValidationError("Mahasiswa dengan NIM " + nim + " tidak ditemukan");
+    if (!students_.findByNim(trimmedNim, student)) {
+        throw util::ValidationError("Mahasiswa dengan NIM " + trimmedNim + " tidak ditemukan");
     }
-    if (!courses_.findByKode(kode, course)) {
-        throw util::ValidationError("Mata kuliah dengan kode " + kode + " tidak ditemukan");
+    if (!courses_.findByKode(trimmedKode, course)) {
+        throw util::ValidationError("Mata kuliah dengan kode " + trimmedKode + " tidak ditemukan");
     }
 }
 

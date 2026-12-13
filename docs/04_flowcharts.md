@@ -85,17 +85,26 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-    A[restore file] --> B{file ada?}
-    B -->|tidak| C[Error: file tidak ditemukan]
-    B -->|ya| D[backup source → sia.restore.tmp]
-    D --> E{integrity_check == ok?}
-    E -->|tidak| F[hapus tmp, DB aktif utuh]
-    E -->|ya| G{tabel wajib ada?}
-    G -->|tidak| F
-    G -->|ya| H[tutup koneksi aktif]
-    H --> I[ganti sia.db dengan tmp]
-    I --> J[buka ulang DB]
-    C --> K[Selesai]
-    F --> K
-    J --> K
+    A[restore file] --> B{identitas source valid dan berbeda dari DB aktif?}
+    B -->|tidak| C[Error: identitas tidak dapat diverifikasi / sama dengan DB aktif]
+    B -->|ya| D{file ada?}
+    D -->|tidak| E[Error: file tidak ditemukan]
+    D -->|ya| F[buka source readonly sebagai check]
+    F --> G{integrity_check == ok?}
+    G -->|tidak| H[tutup check, LEMPAR error, DB aktif utuh]
+    G -->|ya| I{tabel mahasiswa/mata_kuliah/nilai ada?}
+    I -->|tidak| H
+    I -->|ya| J[tutup check]
+    J --> K[buka source readonly sebagai src]
+    K --> L[backup API: source → db_aktif, step -1]
+    L --> M{step == DONE dan finish == OK?}
+    M -->|tidak| N[Error: restore gagal, LEMPAR error]
+    M -->|ya| O[Selesai: DB aktif berisi data source]
+    C --> P[Selesai]
+    E --> P
+    H --> P
+    N --> P
+    O --> P
 ```
+
+Catatan: tidak ada file `sia.restore.tmp`, penukaran file database, atau pembukaan ulang koneksi. Validasi sumber done sebelum koneksi `src` dibuka; backup API menyalin langsung ke koneksi database aktif. Sesuai implementasi `Database::restoreFrom()` di `src/db/Database.cpp`.
